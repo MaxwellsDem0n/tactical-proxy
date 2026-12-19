@@ -26,6 +26,28 @@ function isAllowedHttpsUrl(value) {
     }
 }
 
+function validateUpdateUrl(value) {
+    let url;
+
+    try {
+        url = new URL(value);
+    } catch {
+        throw new Error('UPDATE_URL must be an absolute HTTPS URL');
+    }
+
+    if (
+        url.protocol !== 'https:' ||
+        url.username ||
+        url.password ||
+        url.port ||
+        url.pathname !== '/update-stream' ||
+        url.search ||
+        url.hash
+    ) {
+        throw new Error('UPDATE_URL must be the HTTPS /update-stream endpoint');
+    }
+}
+
 function isPlaylistPath(path) {
     return path.toLowerCase().endsWith('.m3u8');
 }
@@ -61,8 +83,10 @@ async function main() {
     const updateUrl = requiredEnv('UPDATE_URL');
     const updateSecret = requiredEnv('UPDATE_SECRET');
 
-    if (!isAllowedHttpsUrl(updateUrl.replace(/\/update-stream$/, '/proxy-stream'))) {
-        throw new Error('UPDATE_URL must use the configured proxy host');
+    validateUpdateUrl(updateUrl);
+
+    if (allowedHosts.length === 0) {
+        throw new Error('Missing STREAM_ALLOWED_HOSTS');
     }
 
     const usernameSelector = process.env.LOGIN_USERNAME_SELECTOR ||
@@ -217,4 +241,7 @@ async function main() {
     }
 }
 
-main();
+main().catch((error) => {
+    console.error(`Checker setup failed: ${error.message}`);
+    process.exitCode = 1;
+});
